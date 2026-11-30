@@ -1,0 +1,94 @@
+name: saas-platform
+
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: services/postgres/Dockerfile
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_admin}
+      TENANTS_PASSWORD: ${TENANTS_PASSWORD:-local_tenants}
+      SUBSCRIPTIONS_PASSWORD: ${SUBSCRIPTIONS_PASSWORD:-local_subscriptions}
+      USAGE_PASSWORD: ${USAGE_PASSWORD:-local_usage}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  tenants-migrate:
+    image: saas-platform-tenants:local
+    build:
+      context: .
+      dockerfile: services/tenants/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://tenants:${TENANTS_PASSWORD:-local_tenants}@postgres/tenants_db
+    command: ["alembic", "-c", "services/tenants/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  tenants:
+    image: saas-platform-tenants:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+psycopg://tenants:${TENANTS_PASSWORD:-local_tenants}@postgres/tenants_db
+    ports:
+      - "127.0.0.1:${TENANTS_PORT:-8001}:8000"
+    depends_on:
+      tenants-migrate:
+        condition: service_completed_successfully
+  subscriptions-migrate:
+    image: saas-platform-subscriptions:local
+    build:
+      context: .
+      dockerfile: services/subscriptions/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://subscriptions:${SUBSCRIPTIONS_PASSWORD:-local_subscriptions}@postgres/subscriptions_db
+    command: ["alembic", "-c", "services/subscriptions/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  subscriptions:
+    image: saas-platform-subscriptions:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+psycopg://subscriptions:${SUBSCRIPTIONS_PASSWORD:-local_subscriptions}@postgres/subscriptions_db
+      TENANTS_SERVICE_URL: http://tenants:8000
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-2}
+      SUBSCRIPTIONS_INTERNAL_TOKEN: ${SUBSCRIPTIONS_INTERNAL_TOKEN:-local-subscriptions-token}
+    ports:
+      - "127.0.0.1:${SUBSCRIPTIONS_PORT:-8002}:8000"
+    depends_on:
+      subscriptions-migrate:
+        condition: service_completed_successfully
+      tenants:
+        condition: service_started
+  usage-migrate:
+    image: saas-platform-usage:local
+    build:
+      context: .
+      dockerfile: services/usage/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://usage:${USAGE_PASSWORD:-local_usage}@postgres/usage_db
+    command: ["alembic", "-c", "services/usage/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  usage:
+    image: saas-platform-usage:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+psycopg://usage:${USAGE_PASSWORD:-local_usage}@postgres/usage_db
+      TENANTS_SERVICE_URL: http://tenants:8000
+      SUBSCRIPTIONS_SERVICE_URL: http://subscriptions:8000
+      SUBSCRIPTIONS_INTERNAL_TOKEN: ${SUBSCRIPTIONS_INTERNAL_TOKEN:-local-subscriptions-token}
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-2}
+    ports:
+      - "127.0.0.1:${USAGE_PORT:-8003}:8000"
+    depends_on:
+      usage-migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

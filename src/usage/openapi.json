@@ -1,0 +1,598 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Usage API",
+    "version": "1.0.0",
+    "description": "Учёт вызовов API, история и остатки квот. Сервис возвращает X-Correlation-ID в заголовке ответа."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Проверить доступность",
+        "responses": {
+          "200": {
+            "description": "Сервис отвечает.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage-records": {
+      "post": {
+        "summary": "Учесть вызовы API",
+        "description": "Для нового события используйте новый UUID. Время события должно попадать в расчётный период указанной организации.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Результат ранее принятого идентичного события.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedUsage"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Событие принято и расход обновлён.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedUsage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные события или метрика.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Организация или действующая подписка не найдена.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Превышена квота, изменены данные события, организация неактивна или время вне периода.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 16 КиБ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Требуется Content-Type application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenants или Subscriptions недоступен.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage-records/{usage_id}": {
+      "get": {
+        "summary": "Получить принятое событие",
+        "parameters": [
+          {
+            "name": "usage_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "59e558c3-403c-451a-a37e-fc3da4d749ec"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Событие и результат первоначального списания.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный UUID или tenant_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена для указанной организации.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/usage-summary": {
+      "get": {
+        "summary": "Получить сводку по квоте",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Расход и остаток за текущий период.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный ID организации.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Действующая подписка не найдена.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервис Subscriptions недоступен.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/usage-records": {
+      "get": {
+        "summary": "Получить историю расхода",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "example": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Принятые события, новые сначала.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный ID организации или параметры страницы.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "INVALID_INPUT"
+              },
+              "message": {
+                "type": "string"
+              },
+              "remaining_units": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "UsageEvent": {
+        "type": "object",
+        "required": [
+          "usage_id",
+          "tenant_id",
+          "metric",
+          "quantity",
+          "occurred_at"
+        ],
+        "properties": {
+          "usage_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "59e558c3-403c-451a-a37e-fc3da4d749ec"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "api_calls"
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 25
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T07:00:00Z"
+          }
+        }
+      },
+      "AcceptedUsage": {
+        "type": "object",
+        "required": [
+          "usage_id",
+          "tenant_id",
+          "metric",
+          "accepted_quantity",
+          "used_units",
+          "remaining_units",
+          "status"
+        ],
+        "properties": {
+          "usage_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "59e558c3-403c-451a-a37e-fc3da4d749ec"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "api_calls"
+            ]
+          },
+          "accepted_quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 25
+          },
+          "used_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 25
+          },
+          "remaining_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 975
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          }
+        }
+      },
+      "UsageRecord": {
+        "type": "object",
+        "required": [
+          "usage_id",
+          "tenant_id",
+          "metric",
+          "accepted_quantity",
+          "used_units",
+          "remaining_units",
+          "status",
+          "subscription_id",
+          "quantity",
+          "occurred_at"
+        ],
+        "properties": {
+          "usage_id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "59e558c3-403c-451a-a37e-fc3da4d749ec"
+          },
+          "tenant_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 1
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "api_calls"
+            ]
+          },
+          "accepted_quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "example": 25
+          },
+          "used_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 25
+          },
+          "remaining_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "example": 975
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          },
+          "subscription_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T07:00:00Z"
+          }
+        }
+      },
+      "UsageList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageRecord"
+            }
+          }
+        }
+      },
+      "UsageSummary": {
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "subscription_id",
+          "metric",
+          "included_units",
+          "used_units",
+          "remaining_units",
+          "period_start",
+          "period_end"
+        ],
+        "properties": {
+          "tenant_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "subscription_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "api_calls"
+            ]
+          },
+          "included_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "used_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "remaining_units": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-01T00:00:00Z"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T00:00:00Z"
+          }
+        }
+      }
+    }
+  }
+}

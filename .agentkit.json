@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "profile": "small",
+  "configured": true,
+  "rootBudgetBytes": 8192,
+  "requiredDocs": [
+    "CONTEXT.md",
+    "docs/agent/architecture.md",
+    "docs/agent/stack.md"
+  ],
+  "inputExclude": [
+    "dist/**",
+    "build/**",
+    "coverage/**",
+    "artifacts/**",
+    ".pytest_cache/**",
+    ".mypy_cache/**",
+    ".ruff_cache/**",
+    "**/bin/**",
+    "**/obj/**"
+  ],
+  "requireFreshGraph": false,
+  "checks": [
+    {
+      "id": "lint",
+      "argv": [
+        ".venv/bin/ruff",
+        "check",
+        "."
+      ],
+      "required": true,
+      "quick": true,
+      "timeout": 120,
+      "dependsOn": []
+    },
+    {
+      "id": "unit",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit"
+      ],
+      "required": true,
+      "quick": true,
+      "timeout": 600,
+      "dependsOn": []
+    }
+  ],
+  "graph": {
+    "python": ".agent-runtime/bin/python",
+    "version": "0.9.55",
+    "timeout": 300,
+    "codeRoots": [
+      "src",
+      "services"
+    ],
+    "documentRoots": [
+      "AGENTS.md",
+      "GUIDES.md",
+      "CONTEXT.md",
+      "docs",
+      ".agents/skills/project-graphify/SKILL.md"
+    ],
+    "exclude": [
+      ".env",
+      ".venv/**",
+      ".agent-state/**",
+      ".agent-runtime/**"
+    ],
+    "cases": [],
+    "contextRoots": []
+  }
+}
